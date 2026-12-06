@@ -1,0 +1,396 @@
+name: jncie-dc-monster-lab-1
+# We can define the shared virbr0 docker management network here
+# This is a controllerless lab in which we are cramming entire DCs into a vJunos-switch and 
+# then stitching the spines and leaves inside of it via logical-tunnels
+mgmt:
+  bridge: virbr0
+  ipv4-subnet: 192.168.122.0/24
+
+
+topology:
+  nodes:
+    dc1-vjunos:
+      kind: juniper_vjunosswitch
+      image: vrnetlab/juniper_vjunos-switch:23.4R2-S2.1
+      mgmt-ipv4: 192.168.122.101
+      startup-config: clab-jncie-dc-monster-lab-1/dc1-vjunos/config/dc1-vjunos.conf
+      enforce-startup-config: true
+
+    dc2-vjunos:
+      kind: juniper_vjunosswitch
+      image: vrnetlab/juniper_vjunos-switch:23.4R2-S2.1
+      mgmt-ipv4: 192.168.122.102
+      startup-config: clab-jncie-dc-monster-lab-1/dc2-vjunos/config/dc2-vjunos.conf
+      enforce-startup-config: true
+
+    dc3-vjunos:
+      kind: juniper_vjunosswitch
+      image: vrnetlab/juniper_vjunos-switch:23.4R2-S2.1
+      mgmt-ipv4: 192.168.122.103
+      startup-config: clab-jncie-dc-monster-lab-1/dc3-vjunos/config/dc3-vjunos.conf
+      enforce-startup-config: true
+
+    vsrx:
+      kind: juniper_vsrx
+      image: vrnetlab/juniper_vsrx:23.2R2.21
+      mgmt-ipv4: 192.168.122.100
+      startup-config: clab-jncie-dc-monster-lab-1/vsrx/config/vsrx.conf
+      enforce-startup-config: true
+    vmx-wan:
+      kind: juniper_vjunosrouter
+      image: vrnetlab/juniper_vjunos-router:25.4R1.12
+      mgmt-ipv4: 192.168.122.150
+      startup-config: clab-jncie-dc-monster-lab-1/vmx-wan/config/vmx-wan.conf
+      enforce-startup-config: true
+
+
+    # H1 connected to DC1 Leaf 1 logical device
+    H1:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 100
+        - bash -lc "ip link add vrf100 type vrf table 100"
+        - bash -lc "ip link set vrf100 up"
+        - bash -lc "ip link add link eth1 name eth1.100 type vlan id 100"
+        - bash -lc "ip link set eth1.100 master vrf100"
+        - bash -lc "ip link set eth1.100 up"
+        - bash -lc "ip addr add 172.16.100.2/24 dev eth1.100"
+        - bash -lc "ip route add default via 172.16.100.1 dev eth1.100 vrf vrf100"
+        # VRF + VLAN 101
+        - bash -lc "ip link add vrf101 type vrf table 101"
+        - bash -lc "ip link set vrf101 up"
+        - bash -lc "ip link add link eth1 name eth1.101 type vlan id 101"
+        - bash -lc "ip link set eth1.101 master vrf101"
+        - bash -lc "ip link set eth1.101 up"
+        - bash -lc "ip addr add 172.16.101.2/24 dev eth1.101"
+        - bash -lc "ip route add default via 172.16.101.1 dev eth1.101 vrf vrf101"
+        # VRF + VLAN 102
+        - bash -lc "ip link add vrf102 type vrf table 102"
+        - bash -lc "ip link set vrf102 up"
+        - bash -lc "ip link add link eth1 name eth1.102 type vlan id 102"
+        - bash -lc "ip link set eth1.102 master vrf102"
+        - bash -lc "ip link set eth1.102 up"
+        - bash -lc "ip addr add 172.16.102.2/24 dev eth1.102"
+        - bash -lc "ip route add default via 172.16.102.1 dev eth1.102 vrf vrf102"
+        # VRF + VLAN 103
+        - bash -lc "ip link add vrf103 type vrf table 103"
+        - bash -lc "ip link set vrf103 up"
+        - bash -lc "ip link add link eth1 name eth1.103 type vlan id 103"
+        - bash -lc "ip link set eth1.103 master vrf103"
+        - bash -lc "ip link set eth1.103 up"
+        - bash -lc "ip addr add 172.16.103.2/24 dev eth1.103"
+        - bash -lc "ip route add default via 172.16.103.1 dev eth1.103 vrf vrf103"
+
+    # H2 connected to DC1 Leaf 2 logical device
+    H2:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 100
+        - bash -lc "ip link add vrf100 type vrf table 100"
+        - bash -lc "ip link set vrf100 up"
+        - bash -lc "ip link add link eth1 name eth1.100 type vlan id 100"
+        - bash -lc "ip link set eth1.100 master vrf100"
+        - bash -lc "ip link set eth1.100 up"
+        - bash -lc "ip addr add 172.16.100.3/24 dev eth1.100"
+        - bash -lc "ip route add default via 172.16.100.1 dev eth1.100 vrf vrf100"
+        # VRF + VLAN 101
+        - bash -lc "ip link add vrf101 type vrf table 101"
+        - bash -lc "ip link set vrf101 up"
+        - bash -lc "ip link add link eth1 name eth1.101 type vlan id 101"
+        - bash -lc "ip link set eth1.101 master vrf101"
+        - bash -lc "ip link set eth1.101 up"
+        - bash -lc "ip addr add 172.16.101.3/24 dev eth1.101"
+        - bash -lc "ip route add default via 172.16.101.1 dev eth1.101 vrf vrf101"
+        # VRF + VLAN 102
+        - bash -lc "ip link add vrf102 type vrf table 102"
+        - bash -lc "ip link set vrf102 up"
+        - bash -lc "ip link add link eth1 name eth1.102 type vlan id 102"
+        - bash -lc "ip link set eth1.102 master vrf102"
+        - bash -lc "ip link set eth1.102 up"
+        - bash -lc "ip addr add 172.16.102.3/24 dev eth1.102"
+        - bash -lc "ip route add default via 172.16.102.1 dev eth1.102 vrf vrf102"
+        # VRF + VLAN 103
+        - bash -lc "ip link add vrf103 type vrf table 103"
+        - bash -lc "ip link set vrf103 up"
+        - bash -lc "ip link add link eth1 name eth1.103 type vlan id 103"
+        - bash -lc "ip link set eth1.103 master vrf103"
+        - bash -lc "ip link set eth1.103 up"
+        - bash -lc "ip addr add 172.16.103.3/24 dev eth1.103"
+        - bash -lc "ip route add default via 172.16.103.1 dev eth1.103 vrf vrf103"
+
+    # H3 connected to DC1 Border Leaf 1 logical device
+    H3:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 100
+        - bash -lc "ip link add vrf100 type vrf table 100"
+        - bash -lc "ip link set vrf100 up"
+        - bash -lc "ip link add link eth1 name eth1.100 type vlan id 100"
+        - bash -lc "ip link set eth1.100 master vrf100"
+        - bash -lc "ip link set eth1.100 up"
+        - bash -lc "ip addr add 172.16.100.4/24 dev eth1.100"
+        - bash -lc "ip route add default via 172.16.100.1 dev eth1.100 vrf vrf100"
+        # VRF + VLAN 101
+        - bash -lc "ip link add vrf101 type vrf table 101"
+        - bash -lc "ip link set vrf101 up"
+        - bash -lc "ip link add link eth1 name eth1.101 type vlan id 101"
+        - bash -lc "ip link set eth1.101 master vrf101"
+        - bash -lc "ip link set eth1.101 up"
+        - bash -lc "ip addr add 172.16.101.4/24 dev eth1.101"
+        - bash -lc "ip route add default via 172.16.101.1 dev eth1.101 vrf vrf101"
+        # VRF + VLAN 102
+        - bash -lc "ip link add vrf102 type vrf table 102"
+        - bash -lc "ip link set vrf102 up"
+        - bash -lc "ip link add link eth1 name eth1.102 type vlan id 102"
+        - bash -lc "ip link set eth1.102 master vrf102"
+        - bash -lc "ip link set eth1.102 up"
+        - bash -lc "ip addr add 172.16.102.4/24 dev eth1.102"
+        - bash -lc "ip route add default via 172.16.102.1 dev eth1.102 vrf vrf102"
+        # VRF + VLAN 103
+        - bash -lc "ip link add vrf103 type vrf table 103"
+        - bash -lc "ip link set vrf103 up"
+        - bash -lc "ip link add link eth1 name eth1.103 type vlan id 103"
+        - bash -lc "ip link set eth1.103 master vrf103"
+        - bash -lc "ip link set eth1.103 up"
+        - bash -lc "ip addr add 172.16.103.4/24 dev eth1.103"
+        - bash -lc "ip route add default via 172.16.103.1 dev eth1.103 vrf vrf103"
+        # Mutlticast support 
+        - bash -lc "ip route add 224.0.0.0/4 dev eth1.100 vrf vrf100; ip route add 224.0.0.0/4 dev eth1.101 vrf vrf101; ip route add 224.0.0.0/4 dev eth1.102 vrf vrf102; ip route add 224.0.0.0/4 dev eth1.103 vrf vrf103"
+
+    # H4 connected to DC2 Leaf 1 logical device
+    H4:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 100
+        - bash -lc "ip link add vrf100 type vrf table 100"
+        - bash -lc "ip link set vrf100 up"
+        - bash -lc "ip link add link eth1 name eth1.100 type vlan id 100"
+        - bash -lc "ip link set eth1.100 master vrf100"
+        - bash -lc "ip link set eth1.100 up"
+        - bash -lc "ip addr add 172.16.100.5/24 dev eth1.100"
+        - bash -lc "ip route add default via 172.16.100.1 dev eth1.100 vrf vrf100"
+        # VRF + VLAN 102
+        - bash -lc "ip link add vrf102 type vrf table 102"
+        - bash -lc "ip link set vrf102 up"
+        - bash -lc "ip link add link eth1 name eth1.102 type vlan id 102"
+        - bash -lc "ip link set eth1.102 master vrf102"
+        - bash -lc "ip link set eth1.102 up"
+        - bash -lc "ip addr add 172.16.102.5/24 dev eth1.102"
+        - bash -lc "ip route add default via 172.16.102.1 dev eth1.102 vrf vrf102"
+        # VRF + VLAN 104
+        - bash -lc "ip link add vrf104 type vrf table 104"
+        - bash -lc "ip link set vrf104 up"
+        - bash -lc "ip link add link eth1 name eth1.104 type vlan id 104"
+        - bash -lc "ip link set eth1.104 master vrf104"
+        - bash -lc "ip link set eth1.104 up"
+        - bash -lc "ip addr add 172.16.104.2/24 dev eth1.104"
+        - bash -lc "ip route add default via 172.16.104.1 dev eth1.104 vrf vrf104"
+        # VRF + VLAN 105 - Dummy VLAN to test Asymmetric Edge case 
+        - bash -lc "ip link add vrf105 type vrf table 105"
+        - bash -lc "ip link set vrf105 up"
+        - bash -lc "ip link add link eth1 name eth1.105 type vlan id 105"
+        - bash -lc "ip link set eth1.105 master vrf105"
+        - bash -lc "ip link set eth1.105 up"
+        - bash -lc "ip addr add 172.16.105.2/24 dev eth1.105"
+        - bash -lc "ip route add default via 172.16.105.1 dev eth1.105 vrf vrf105"
+    # H5 connected to DC2 Leaf 2 logical device
+    H5:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 100
+        - bash -lc "ip link add vrf100 type vrf table 100"
+        - bash -lc "ip link set vrf100 up"
+        - bash -lc "ip link add link eth1 name eth1.100 type vlan id 100"
+        - bash -lc "ip link set eth1.100 master vrf100"
+        - bash -lc "ip link set eth1.100 up"
+        - bash -lc "ip addr add 172.16.100.6/24 dev eth1.100"
+        - bash -lc "ip route add default via 172.16.100.1 dev eth1.100 vrf vrf100"
+        # VRF + VLAN 102
+        - bash -lc "ip link add vrf102 type vrf table 102"
+        - bash -lc "ip link set vrf102 up"
+        - bash -lc "ip link add link eth1 name eth1.102 type vlan id 102"
+        - bash -lc "ip link set eth1.102 master vrf102"
+        - bash -lc "ip link set eth1.102 up"
+        - bash -lc "ip addr add 172.16.102.6/24 dev eth1.102"
+        - bash -lc "ip route add default via 172.16.102.1 dev eth1.102 vrf vrf102"
+        # VRF + VLAN 104
+        - bash -lc "ip link add vrf104 type vrf table 104"
+        - bash -lc "ip link set vrf104 up"
+        - bash -lc "ip link add link eth1 name eth1.104 type vlan id 104"
+        - bash -lc "ip link set eth1.104 master vrf104"
+        - bash -lc "ip link set eth1.104 up"
+        - bash -lc "ip addr add 172.16.104.3/24 dev eth1.104"
+        - bash -lc "ip route add default via 172.16.104.1 dev eth1.104 vrf vrf104"
+
+    # H6 connected to DC2 Border Leaf 1 logical device
+    H6:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 100
+        - bash -lc "ip link add vrf100 type vrf table 100"
+        - bash -lc "ip link set vrf100 up"
+        - bash -lc "ip link add link eth1 name eth1.100 type vlan id 100"
+        - bash -lc "ip link set eth1.100 master vrf100"
+        - bash -lc "ip link set eth1.100 up"
+        - bash -lc "ip addr add 172.16.100.7/24 dev eth1.100"
+        - bash -lc "ip route add default via 172.16.100.1 dev eth1.100 vrf vrf100"
+        # VRF + VLAN 102
+        - bash -lc "ip link add vrf102 type vrf table 102"
+        - bash -lc "ip link set vrf102 up"
+        - bash -lc "ip link add link eth1 name eth1.102 type vlan id 102"
+        - bash -lc "ip link set eth1.102 master vrf102"
+        - bash -lc "ip link set eth1.102 up"
+        - bash -lc "ip addr add 172.16.102.7/24 dev eth1.102"
+        - bash -lc "ip route add default via 172.16.102.1 dev eth1.102 vrf vrf102"
+        # VRF + VLAN 104
+        - bash -lc "ip link add vrf104 type vrf table 104"
+        - bash -lc "ip link set vrf104 up"
+        - bash -lc "ip link add link eth1 name eth1.104 type vlan id 104"
+        - bash -lc "ip link set eth1.104 master vrf104"
+        - bash -lc "ip link set eth1.104 up"
+        - bash -lc "ip addr add 172.16.104.4/24 dev eth1.104"
+        - bash -lc "ip route add default via 172.16.104.1 dev eth1.104 vrf vrf104"
+
+    # H7 connected to DC3 Leaf 1 logical device
+    H7:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 100
+        - bash -lc "ip link add vrf100 type vrf table 100"
+        - bash -lc "ip link set vrf100 up"
+        - bash -lc "ip link add link eth1 name eth1.100 type vlan id 100"
+        - bash -lc "ip link set eth1.100 master vrf100"
+        - bash -lc "ip link set eth1.100 up"
+        - bash -lc "ip addr add 172.16.100.8/24 dev eth1.100"
+        - bash -lc "ip route add default via 172.16.100.1 dev eth1.100 vrf vrf100"
+        # VRF + VLAN 101
+        - bash -lc "ip link add vrf101 type vrf table 101"
+        - bash -lc "ip link set vrf101 up"
+        - bash -lc "ip link add link eth1 name eth1.101 type vlan id 101"
+        - bash -lc "ip link set eth1.101 master vrf101"
+        - bash -lc "ip link set eth1.101 up"
+        - bash -lc "ip addr add 172.16.101.5/24 dev eth1.101"
+        - bash -lc "ip route add default via 172.16.101.1 dev eth1.101 vrf vrf101"
+        # VRF + VLAN 105
+        - bash -lc "ip link add vrf105 type vrf table 105"
+        - bash -lc "ip link set vrf105 up"
+        - bash -lc "ip link add link eth1 name eth1.105 type vlan id 105"
+        - bash -lc "ip link set eth1.105 master vrf105"
+        - bash -lc "ip link set eth1.105 up"
+        - bash -lc "ip addr add 172.16.105.2/24 dev eth1.105"
+        - bash -lc "ip route add default via 172.16.105.1 dev eth1.105 vrf vrf105"
+
+    INET:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 10"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 ethtool net-tools"
+        - bash -lc "ip link set eth1 up"
+        - bash -lc "ip addr add 8.8.8.8/24 dev eth1"
+        - bash -lc "ip route replace default via 8.8.8.1"
+
+    # H8 connected to DC3 Leaf 1 logical device
+    H8:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 100
+        - bash -lc "ip link add vrf100 type vrf table 100"
+        - bash -lc "ip link set vrf100 up"
+        - bash -lc "ip link add link eth1 name eth1.100 type vlan id 100"
+        - bash -lc "ip link set eth1.100 master vrf100"
+        - bash -lc "ip link set eth1.100 up"
+        - bash -lc "ip addr add 172.16.100.9/24 dev eth1.100"
+        - bash -lc "ip route add default via 172.16.100.1 dev eth1.100 vrf vrf100"
+        # VRF + VLAN 101
+        - bash -lc "ip link add vrf101 type vrf table 101"
+        - bash -lc "ip link set vrf101 up"
+        - bash -lc "ip link add link eth1 name eth1.101 type vlan id 101"
+        - bash -lc "ip link set eth1.101 master vrf101"
+        - bash -lc "ip link set eth1.101 up"
+        - bash -lc "ip addr add 172.16.101.6/24 dev eth1.101"
+        - bash -lc "ip route add default via 172.16.101.1 dev eth1.101 vrf vrf101"
+        # VRF + VLAN 105
+        - bash -lc "ip link add vrf105 type vrf table 105"
+        - bash -lc "ip link set vrf105 up"
+        - bash -lc "ip link add link eth1 name eth1.105 type vlan id 105"
+        - bash -lc "ip link set eth1.105 master vrf105"
+        - bash -lc "ip link set eth1.105 up"
+        - bash -lc "ip addr add 172.16.105.3/24 dev eth1.105"
+        - bash -lc "ip route add default via 172.16.105.1 dev eth1.105 vrf vrf105"
+
+
+
+  links:
+    # DC1 Connections
+    - endpoints: ["dc1-vjunos:eth1", "vmx-wan:eth1"] # DC1-BL1 to WAN link
+    - endpoints: ["dc1-vjunos:eth2", "vsrx:eth1"] # DC1-BL1 to DC1-SRX link
+    - endpoints: ["dc1-vjunos:eth3", "H1:eth1"] # DC1-L1 to H1 link
+    - endpoints: ["dc1-vjunos:eth4", "H2:eth1"] # DC1-L2 to H2 link
+    - endpoints: ["dc1-vjunos:eth5", "H3:eth1"] # DC1-BL1 to H3 link
+    # DC2 Connections
+    - endpoints: ["dc2-vjunos:eth1", "vmx-wan:eth2"] # DC2-BL1 to WAN link
+    - endpoints: ["dc2-vjunos:eth2", "vsrx:eth2"] # DC2-BL1 to DC2-SRX link
+    - endpoints: ["dc2-vjunos:eth3", "H4:eth1"] # DC2-L1 to H4 link
+    - endpoints: ["dc2-vjunos:eth4", "H5:eth1"] # DC2-L2 to H5 link
+    - endpoints: ["dc2-vjunos:eth5", "H6:eth1"] # DC2-BL1 to H6 link
+
+    # DC3 Connections
+    - endpoints: ["dc3-vjunos:eth1", "vmx-wan:eth3"] # DC3-S1 to WAN link
+    - endpoints: ["dc3-vjunos:eth2", "vmx-wan:eth4"] # DC3-S2 to WAN link
+    - endpoints: ["dc3-vjunos:eth3", "H7:eth1"] # DC3-L1 to H7 link
+    - endpoints: ["dc3-vjunos:eth4", "H8:eth1"] # DC3-L2 to H8 link
+
+    # WAN to INET/Google Sim host
+    - endpoints: ["vmx-wan:eth5", "INET:eth1"] # WAN to INET link
+    # DC2-BL2 late addition connection to WAN
+    - endpoints: ["dc2-vjunos:eth6", "vmx-wan:eth6"] # DC2-BL2 to WAN link
