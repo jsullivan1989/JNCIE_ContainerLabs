@@ -1,0 +1,453 @@
+name: jncie-dc-claude-mock-exam-1
+# We can define the shared network here but we're not going to use it
+# This is a controllerless lab in which we are cramming entire DCs into a vJunos-switch and 
+# then stitching the spines and leaves inside of it via logical-tunnels
+mgmt:
+  bridge: virbr0
+  ipv4-subnet: 192.168.122.0/24
+
+
+topology:
+  nodes:
+    DCA-L1:
+      kind: juniper_vjunosswitch
+      image: vrnetlab/juniper_vjunos-switch:23.4R2-S2.1
+      mgmt-ipv4: 192.168.122.101
+      startup-config: clab-jncie-dc-claude-mock-exam/DCA-L1/config/DCA-L1.conf
+      enforce-startup-config: true
+
+    DCA-L2:
+      kind: juniper_vjunosswitch
+      image: vrnetlab/juniper_vjunos-switch:23.4R2-S2.1
+      mgmt-ipv4: 192.168.122.102
+      startup-config: clab-jncie-dc-claude-mock-exam/DCA-L2/config/DCA-L2.conf
+      enforce-startup-config: true
+
+    DCA-S1:
+      kind: juniper_vjunosswitch
+      image: vrnetlab/juniper_vjunos-switch:23.4R2-S2.1
+      mgmt-ipv4: 192.168.122.103
+      startup-config: clab-jncie-dc-claude-mock-exam/DCA-S1/config/DCA-S1.conf
+      enforce-startup-config: true
+
+    DCA-S2:
+      kind: juniper_vjunosswitch
+      image: vrnetlab/juniper_vjunos-switch:23.4R2-S2.1
+      mgmt-ipv4: 192.168.122.104
+      startup-config: clab-jncie-dc-claude-mock-exam/DCA-S2/config/DCA-S2.conf
+      enforce-startup-config: true
+
+    DCB-DCC-vjunos:
+      kind: juniper_vjunosswitch
+      image: vrnetlab/juniper_vjunos-switch:23.4R2-S2.1
+      mgmt-ipv4: 192.168.122.105
+      startup-config: clab-jncie-dc-claude-mock-exam/DCB-DCC-vjunos/config/DCB-DCC-vjunos.conf
+      enforce-startup-config: true
+
+
+    vsrx:
+      kind: juniper_vsrx
+      image: vrnetlab/juniper_vsrx:23.2R2.21
+      mgmt-ipv4: 192.168.122.110
+      startup-config: clab-jncie-dc-claude-mock-exam/vsrx/config/vsrx.conf
+      enforce-startup-config: true
+    vmx-wan:
+      kind: juniper_vjunosrouter
+      image: vrnetlab/juniper_vjunos-router:25.4R1.12
+      mgmt-ipv4: 192.168.122.120
+      startup-config: clab-jncie-dc-claude-mock-exam/vmx-wan/config/vmx-wan.conf
+      enforce-startup-config: true
+
+    # H-A1 connected to DCA-L1
+    H-A1:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 10
+        - bash -lc "ip link add vrf10 type vrf table 10"
+        - bash -lc "ip link set vrf10 up"
+        - bash -lc "ip link add link eth1 name eth1.10 type vlan id 10"
+        - bash -lc "ip link set eth1.10 master vrf10"
+        - bash -lc "ip link set eth1.10 up"
+        - bash -lc "ip addr add 192.168.10.2/24 dev eth1.10"
+        - bash -lc "ip route add default via 192.168.10.1 dev eth1.10 vrf vrf10"
+        # VRF + VLAN 20
+        - bash -lc "ip link add vrf20 type vrf table 20"
+        - bash -lc "ip link set vrf20 up"
+        - bash -lc "ip link add link eth1 name eth1.20 type vlan id 20"
+        - bash -lc "ip link set eth1.20 master vrf20"
+        - bash -lc "ip link set eth1.20 up"
+        - bash -lc "ip addr add 192.168.20.2/24 dev eth1.20"
+        - bash -lc "ip route add default via 192.168.20.1 dev eth1.20 vrf vrf20"
+        # VRF + VLAN 30
+        - bash -lc "ip link add vrf30 type vrf table 30"
+        - bash -lc "ip link set vrf30 up"
+        - bash -lc "ip link add link eth1 name eth1.30 type vlan id 30"
+        - bash -lc "ip link set eth1.30 master vrf30"
+        - bash -lc "ip link set eth1.30 up"
+        - bash -lc "ip addr add 192.168.30.2/24 dev eth1.30"
+        - bash -lc "ip route add default via 192.168.30.1 dev eth1.30 vrf vrf30"
+        # VRF + VLAN 40
+        - bash -lc "ip link add vrf40 type vrf table 40"
+        - bash -lc "ip link set vrf40 up"
+        - bash -lc "ip link add link eth1 name eth1.40 type vlan id 40"
+        - bash -lc "ip link set eth1.40 master vrf40"
+        - bash -lc "ip link set eth1.40 up"
+        - bash -lc "ip addr add 192.168.40.2/24 dev eth1.40"
+        - bash -lc "ip route add default via 192.168.40.1 dev eth1.40 vrf vrf40"
+        # VRF + VLAN 50
+        - bash -lc "ip link add vrf50 type vrf table 50"
+        - bash -lc "ip link set vrf50 up"
+        - bash -lc "ip link add link eth1 name eth1.50 type vlan id 50"
+        - bash -lc "ip link set eth1.50 master vrf50"
+        - bash -lc "ip link set eth1.50 up"
+        - bash -lc "ip addr add 192.168.50.2/24 dev eth1.50"
+        - bash -lc "ip route add default via 192.168.50.1 dev eth1.50 vrf vrf50"
+        # VRF + VLAN 70
+        - bash -lc "ip link add vrf70 type vrf table 70"
+        - bash -lc "ip link set vrf70 up"
+        - bash -lc "ip link add link eth1 name eth1.70 type vlan id 70"
+        - bash -lc "ip link set eth1.70 master vrf70"
+        - bash -lc "ip link set eth1.70 up"
+        - bash -lc "ip addr add 192.168.70.2/24 dev eth1.70"
+        - bash -lc "ip route add default via 192.168.70.1 dev eth1.70 vrf vrf70"
+
+
+
+# H-A2 dual-homed to DCA-L1 (eth1) and DCA-L2 (eth2) with an LACP bond
+    H-A2:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "modprobe 8021q"
+        # LACP bond over eth1 and eth2 (members must be down before they are enslaved)
+        - bash -lc "ip link set eth1 down"
+        - bash -lc "ip link set eth2 down"
+        - bash -lc "ip link add bond0 type bond mode 802.3ad miimon 100 lacp_rate fast xmit_hash_policy layer3+4"
+        - bash -lc "ip link set eth1 master bond0"
+        - bash -lc "ip link set eth2 master bond0"
+        - bash -lc "ip link set bond0 up"
+        # VRF + VLAN 10
+        - bash -lc "ip link add vrf10 type vrf table 10"
+        - bash -lc "ip link set vrf10 up"
+        - bash -lc "ip link add link bond0 name bond0.10 type vlan id 10"
+        - bash -lc "ip link set bond0.10 master vrf10"
+        - bash -lc "ip link set bond0.10 up"
+        - bash -lc "ip addr add 192.168.10.3/24 dev bond0.10"
+        - bash -lc "ip route add default via 192.168.10.1 dev bond0.10 vrf vrf10"
+        # VRF + VLAN 20
+        - bash -lc "ip link add vrf20 type vrf table 20"
+        - bash -lc "ip link set vrf20 up"
+        - bash -lc "ip link add link bond0 name bond0.20 type vlan id 20"
+        - bash -lc "ip link set bond0.20 master vrf20"
+        - bash -lc "ip link set bond0.20 up"
+        - bash -lc "ip addr add 192.168.20.3/24 dev bond0.20"
+        - bash -lc "ip route add default via 192.168.20.1 dev bond0.20 vrf vrf20"
+        # VRF + VLAN 30
+        - bash -lc "ip link add vrf30 type vrf table 30"
+        - bash -lc "ip link set vrf30 up"
+        - bash -lc "ip link add link bond0 name bond0.30 type vlan id 30"
+        - bash -lc "ip link set bond0.30 master vrf30"
+        - bash -lc "ip link set bond0.30 up"
+        - bash -lc "ip addr add 192.168.30.3/24 dev bond0.30"
+        - bash -lc "ip route add default via 192.168.30.1 dev bond0.30 vrf vrf30"
+        # VRF + VLAN 40
+        - bash -lc "ip link add vrf40 type vrf table 40"
+        - bash -lc "ip link set vrf40 up"
+        - bash -lc "ip link add link bond0 name bond0.40 type vlan id 40"
+        - bash -lc "ip link set bond0.40 master vrf40"
+        - bash -lc "ip link set bond0.40 up"
+        - bash -lc "ip addr add 192.168.40.3/24 dev bond0.40"
+        - bash -lc "ip route add default via 192.168.40.1 dev bond0.40 vrf vrf40"
+        # VRF + VLAN 50
+        - bash -lc "ip link add vrf50 type vrf table 50"
+        - bash -lc "ip link set vrf50 up"
+        - bash -lc "ip link add link bond0 name bond0.50 type vlan id 50"
+        - bash -lc "ip link set bond0.50 master vrf50"
+        - bash -lc "ip link set bond0.50 up"
+        - bash -lc "ip addr add 192.168.50.3/24 dev bond0.50"
+        - bash -lc "ip route add default via 192.168.50.1 dev bond0.50 vrf vrf50"
+        # VRF + VLAN 70
+        - bash -lc "ip link add vrf70 type vrf table 70"
+        - bash -lc "ip link set vrf70 up"
+        - bash -lc "ip link add link bond0 name bond0.70 type vlan id 70"
+        - bash -lc "ip link set bond0.70 master vrf70"
+        - bash -lc "ip link set bond0.70 up"
+        - bash -lc "ip addr add 192.168.70.3/24 dev bond0.70"
+        - bash -lc "ip route add default via 192.168.70.1 dev bond0.70 vrf vrf70"
+
+    # H-A3 connected to DCA-L1
+    H-A3:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "ip link set eth1 up || true"
+        - bash -lc "modprobe 8021q"
+        # VRF + VLAN 10
+        - bash -lc "ip link add vrf10 type vrf table 10"
+        - bash -lc "ip link set vrf10 up"
+        - bash -lc "ip link add link eth1 name eth1.10 type vlan id 10"
+        - bash -lc "ip link set eth1.10 master vrf10"
+        - bash -lc "ip link set eth1.10 up"
+        - bash -lc "ip addr add 192.168.10.4/24 dev eth1.10"
+        - bash -lc "ip route add default via 192.168.10.1 dev eth1.10 vrf vrf10"
+        # VRF + VLAN 20
+        - bash -lc "ip link add vrf20 type vrf table 20"
+        - bash -lc "ip link set vrf20 up"
+        - bash -lc "ip link add link eth1 name eth1.20 type vlan id 20"
+        - bash -lc "ip link set eth1.20 master vrf20"
+        - bash -lc "ip link set eth1.20 up"
+        - bash -lc "ip addr add 192.168.20.4/24 dev eth1.20"
+        - bash -lc "ip route add default via 192.168.20.1 dev eth1.20 vrf vrf20"
+        # VRF + VLAN 30
+        - bash -lc "ip link add vrf30 type vrf table 30"
+        - bash -lc "ip link set vrf30 up"
+        - bash -lc "ip link add link eth1 name eth1.30 type vlan id 30"
+        - bash -lc "ip link set eth1.30 master vrf30"
+        - bash -lc "ip link set eth1.30 up"
+        - bash -lc "ip addr add 192.168.30.4/24 dev eth1.30"
+        - bash -lc "ip route add default via 192.168.30.1 dev eth1.30 vrf vrf30"
+        # VRF + VLAN 40
+        - bash -lc "ip link add vrf40 type vrf table 40"
+        - bash -lc "ip link set vrf40 up"
+        - bash -lc "ip link add link eth1 name eth1.40 type vlan id 40"
+        - bash -lc "ip link set eth1.40 master vrf40"
+        - bash -lc "ip link set eth1.40 up"
+        - bash -lc "ip addr add 192.168.40.4/24 dev eth1.40"
+        - bash -lc "ip route add default via 192.168.40.1 dev eth1.40 vrf vrf40"
+
+# H-B1 on DCB-L1 (VLANs 10-40 plus DC-B-only ad hoc VLAN 80)
+    H-B1:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "modprobe 8021q"
+        - bash -lc "ip link set eth1 up"
+        # VRF + VLAN 10
+        - bash -lc "ip link add vrf10 type vrf table 10"
+        - bash -lc "ip link set vrf10 up"
+        - bash -lc "ip link add link eth1 name eth1.10 type vlan id 10"
+        - bash -lc "ip link set eth1.10 master vrf10"
+        - bash -lc "ip link set eth1.10 up"
+        - bash -lc "ip addr add 192.168.10.5/24 dev eth1.10"
+        - bash -lc "ip route add default via 192.168.10.1 dev eth1.10 vrf vrf10"
+        # VRF + VLAN 20
+        - bash -lc "ip link add vrf20 type vrf table 20"
+        - bash -lc "ip link set vrf20 up"
+        - bash -lc "ip link add link eth1 name eth1.20 type vlan id 20"
+        - bash -lc "ip link set eth1.20 master vrf20"
+        - bash -lc "ip link set eth1.20 up"
+        - bash -lc "ip addr add 192.168.20.5/24 dev eth1.20"
+        - bash -lc "ip route add default via 192.168.20.1 dev eth1.20 vrf vrf20"
+        # VRF + VLAN 30
+        - bash -lc "ip link add vrf30 type vrf table 30"
+        - bash -lc "ip link set vrf30 up"
+        - bash -lc "ip link add link eth1 name eth1.30 type vlan id 30"
+        - bash -lc "ip link set eth1.30 master vrf30"
+        - bash -lc "ip link set eth1.30 up"
+        - bash -lc "ip addr add 192.168.30.5/24 dev eth1.30"
+        - bash -lc "ip route add default via 192.168.30.1 dev eth1.30 vrf vrf30"
+        # VRF + VLAN 40
+        - bash -lc "ip link add vrf40 type vrf table 40"
+        - bash -lc "ip link set vrf40 up"
+        - bash -lc "ip link add link eth1 name eth1.40 type vlan id 40"
+        - bash -lc "ip link set eth1.40 master vrf40"
+        - bash -lc "ip link set eth1.40 up"
+        - bash -lc "ip addr add 192.168.40.5/24 dev eth1.40"
+        - bash -lc "ip route add default via 192.168.40.1 dev eth1.40 vrf vrf40"
+        # VRF + VLAN 80
+        - bash -lc "ip link add vrf80 type vrf table 80"
+        - bash -lc "ip link set vrf80 up"
+        - bash -lc "ip link add link eth1 name eth1.80 type vlan id 80"
+        - bash -lc "ip link set eth1.80 master vrf80"
+        - bash -lc "ip link set eth1.80 up"
+        - bash -lc "ip addr add 192.168.80.5/24 dev eth1.80"
+        - bash -lc "ip route add default via 192.168.80.1 dev eth1.80 vrf vrf80"
+
+    # H-B2 dual-homed to DCB-L1 (eth1) and DCB-L2 (eth2) with an LACP bond
+    H-B2:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "modprobe 8021q"
+        # LACP bond over eth1 and eth2 (members must be down before they are enslaved)
+        - bash -lc "ip link set eth1 down"
+        - bash -lc "ip link set eth2 down"
+        - bash -lc "ip link add bond0 type bond mode 802.3ad miimon 100 lacp_rate fast xmit_hash_policy layer3+4"
+        - bash -lc "ip link set eth1 master bond0"
+        - bash -lc "ip link set eth2 master bond0"
+        - bash -lc "ip link set bond0 up"
+        # VRF + VLAN 10
+        - bash -lc "ip link add vrf10 type vrf table 10"
+        - bash -lc "ip link set vrf10 up"
+        - bash -lc "ip link add link bond0 name bond0.10 type vlan id 10"
+        - bash -lc "ip link set bond0.10 master vrf10"
+        - bash -lc "ip link set bond0.10 up"
+        - bash -lc "ip addr add 192.168.10.6/24 dev bond0.10"
+        - bash -lc "ip route add default via 192.168.10.1 dev bond0.10 vrf vrf10"
+        # VRF + VLAN 20
+        - bash -lc "ip link add vrf20 type vrf table 20"
+        - bash -lc "ip link set vrf20 up"
+        - bash -lc "ip link add link bond0 name bond0.20 type vlan id 20"
+        - bash -lc "ip link set bond0.20 master vrf20"
+        - bash -lc "ip link set bond0.20 up"
+        - bash -lc "ip addr add 192.168.20.6/24 dev bond0.20"
+        - bash -lc "ip route add default via 192.168.20.1 dev bond0.20 vrf vrf20"
+        # VRF + VLAN 30
+        - bash -lc "ip link add vrf30 type vrf table 30"
+        - bash -lc "ip link set vrf30 up"
+        - bash -lc "ip link add link bond0 name bond0.30 type vlan id 30"
+        - bash -lc "ip link set bond0.30 master vrf30"
+        - bash -lc "ip link set bond0.30 up"
+        - bash -lc "ip addr add 192.168.30.6/24 dev bond0.30"
+        - bash -lc "ip route add default via 192.168.30.1 dev bond0.30 vrf vrf30"
+        # VRF + VLAN 40
+        - bash -lc "ip link add vrf40 type vrf table 40"
+        - bash -lc "ip link set vrf40 up"
+        - bash -lc "ip link add link bond0 name bond0.40 type vlan id 40"
+        - bash -lc "ip link set bond0.40 master vrf40"
+        - bash -lc "ip link set bond0.40 up"
+        - bash -lc "ip addr add 192.168.40.6/24 dev bond0.40"
+        - bash -lc "ip route add default via 192.168.40.1 dev bond0.40 vrf vrf40"
+
+    # H-B3 on DCB-L2 (VLANs 10-40 plus VLAN 60 for task 3.4)
+    H-B3:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "modprobe 8021q"
+        - bash -lc "ip link set eth1 up"
+        # VRF + VLAN 10
+        - bash -lc "ip link add vrf10 type vrf table 10"
+        - bash -lc "ip link set vrf10 up"
+        - bash -lc "ip link add link eth1 name eth1.10 type vlan id 10"
+        - bash -lc "ip link set eth1.10 master vrf10"
+        - bash -lc "ip link set eth1.10 up"
+        - bash -lc "ip addr add 192.168.10.7/24 dev eth1.10"
+        - bash -lc "ip route add default via 192.168.10.1 dev eth1.10 vrf vrf10"
+        # VRF + VLAN 20
+        - bash -lc "ip link add vrf20 type vrf table 20"
+        - bash -lc "ip link set vrf20 up"
+        - bash -lc "ip link add link eth1 name eth1.20 type vlan id 20"
+        - bash -lc "ip link set eth1.20 master vrf20"
+        - bash -lc "ip link set eth1.20 up"
+        - bash -lc "ip addr add 192.168.20.7/24 dev eth1.20"
+        - bash -lc "ip route add default via 192.168.20.1 dev eth1.20 vrf vrf20"
+        # VRF + VLAN 30
+        - bash -lc "ip link add vrf30 type vrf table 30"
+        - bash -lc "ip link set vrf30 up"
+        - bash -lc "ip link add link eth1 name eth1.30 type vlan id 30"
+        - bash -lc "ip link set eth1.30 master vrf30"
+        - bash -lc "ip link set eth1.30 up"
+        - bash -lc "ip addr add 192.168.30.7/24 dev eth1.30"
+        - bash -lc "ip route add default via 192.168.30.1 dev eth1.30 vrf vrf30"
+        # VRF + VLAN 40
+        - bash -lc "ip link add vrf40 type vrf table 40"
+        - bash -lc "ip link set vrf40 up"
+        - bash -lc "ip link add link eth1 name eth1.40 type vlan id 40"
+        - bash -lc "ip link set eth1.40 master vrf40"
+        - bash -lc "ip link set eth1.40 up"
+        - bash -lc "ip addr add 192.168.40.7/24 dev eth1.40"
+        - bash -lc "ip route add default via 192.168.40.1 dev eth1.40 vrf vrf40"
+        # VRF + VLAN 60
+        - bash -lc "ip link add vrf60 type vrf table 60"
+        - bash -lc "ip link set vrf60 up"
+        - bash -lc "ip link add link eth1 name eth1.60 type vlan id 60"
+        - bash -lc "ip link set eth1.60 master vrf60"
+        - bash -lc "ip link set eth1.60 up"
+        - bash -lc "ip addr add 192.168.60.7/24 dev eth1.60"
+        - bash -lc "ip route add default via 192.168.60.1 dev eth1.60 vrf vrf60"
+
+    # H-C1 on DCC-L1 (VLAN 10 and 60 are used by tasks; 20/30/40 are spare)
+    H-C1:
+      kind: linux
+      image: ubuntu:22.04
+      exec:
+        - bash -lc "sleep 5"
+        - bash -lc "apt update -y"
+        - bash -lc "apt install -y isc-dhcp-client iproute2 iputils-ping tcpdump nano iperf3 iperf ethtool net-tools socat vlan smcroute"
+        - bash -lc "modprobe 8021q"
+        - bash -lc "ip link set eth1 up"
+        # VRF + VLAN 10
+        - bash -lc "ip link add vrf10 type vrf table 10"
+        - bash -lc "ip link set vrf10 up"
+        - bash -lc "ip link add link eth1 name eth1.10 type vlan id 10"
+        - bash -lc "ip link set eth1.10 master vrf10"
+        - bash -lc "ip link set eth1.10 up"
+        - bash -lc "ip addr add 192.168.10.8/24 dev eth1.10"
+        - bash -lc "ip route add default via 192.168.10.1 dev eth1.10 vrf vrf10"
+        # VRF + VLAN 20
+        - bash -lc "ip link add vrf20 type vrf table 20"
+        - bash -lc "ip link set vrf20 up"
+        - bash -lc "ip link add link eth1 name eth1.20 type vlan id 20"
+        - bash -lc "ip link set eth1.20 master vrf20"
+        - bash -lc "ip link set eth1.20 up"
+        - bash -lc "ip addr add 192.168.20.8/24 dev eth1.20"
+        - bash -lc "ip route add default via 192.168.20.1 dev eth1.20 vrf vrf20"
+        # VRF + VLAN 30
+        - bash -lc "ip link add vrf30 type vrf table 30"
+        - bash -lc "ip link set vrf30 up"
+        - bash -lc "ip link add link eth1 name eth1.30 type vlan id 30"
+        - bash -lc "ip link set eth1.30 master vrf30"
+        - bash -lc "ip link set eth1.30 up"
+        - bash -lc "ip addr add 192.168.30.8/24 dev eth1.30"
+        - bash -lc "ip route add default via 192.168.30.1 dev eth1.30 vrf vrf30"
+        # VRF + VLAN 40
+        - bash -lc "ip link add vrf40 type vrf table 40"
+        - bash -lc "ip link set vrf40 up"
+        - bash -lc "ip link add link eth1 name eth1.40 type vlan id 40"
+        - bash -lc "ip link set eth1.40 master vrf40"
+        - bash -lc "ip link set eth1.40 up"
+        - bash -lc "ip addr add 192.168.40.8/24 dev eth1.40"
+        - bash -lc "ip route add default via 192.168.40.1 dev eth1.40 vrf vrf40"
+        # VRF + VLAN 60
+        - bash -lc "ip link add vrf60 type vrf table 60"
+        - bash -lc "ip link set vrf60 up"
+        - bash -lc "ip link add link eth1 name eth1.60 type vlan id 60"
+        - bash -lc "ip link set eth1.60 master vrf60"
+        - bash -lc "ip link set eth1.60 up"
+        - bash -lc "ip addr add 192.168.60.8/24 dev eth1.60"
+        - bash -lc "ip route add default via 192.168.60.1 dev eth1.60 vrf vrf60"
+
+
+  links:
+    # DCA Connections
+    - endpoints: ["DCA-L1:eth1", "DCA-S1:eth1"] # DCA Leaf 1 to Spine 1 link
+    - endpoints: ["DCA-L1:eth2", "DCA-S2:eth1"] # DCA Leaf 1 to Spine 2 link
+    - endpoints: ["DCA-L2:eth1", "DCA-S1:eth2"] # DCA Leaf 2 to Spine 1 link
+    - endpoints: ["DCA-L2:eth2", "DCA-S2:eth2"] # DCA Leaf 2 to Spine 2 link
+    - endpoints: ["DCA-L1:eth3", "H-A1:eth1"] # DCA Leaf 1 to Host A1 link
+    - endpoints: ["DCA-L1:eth4", "H-A2:eth1"] # DCA Leaf 1 to Host A2 link (LACP Member 1 of 2)
+    - endpoints: ["DCA-L1:eth5", "H-A3:eth1"] # DCA Leaf 1 to Host A3 link
+    - endpoints: ["DCA-L2:eth3", "H-A2:eth2"] # DCA Leaf 2 to Host A2 link (LACP Member 2 of 2)
+    - endpoints: ["DCA-L2:eth4", "vsrx:eth1"] # DCA Leaf 2 to vSRX link
+    - endpoints: ["DCA-L2:eth5", "DCB-DCC-vjunos:eth1"] # DCA Leaf 2 to DCB BL1 link
+    # DCB Connections
+    - endpoints: ["DCB-DCC-vjunos:eth2", "vsrx:eth2"] # DCB BL1 to vSRX link
+    - endpoints: ["DCB-DCC-vjunos:eth3", "vmx-wan:eth1"] # DCB BL1 to vMX-WAN link
+    - endpoints: ["DCB-DCC-vjunos:eth4", "H-B1:eth1"] # DCB L1 to Host B1 link
+    - endpoints: ["DCB-DCC-vjunos:eth5", "H-B2:eth1"] # DCB L1 to Host B2 link (LACP Member 1 of 2)
+    - endpoints: ["DCB-DCC-vjunos:eth6", "H-B3:eth1"] # DCB L2 to Host B3 link
+    - endpoints: ["DCB-DCC-vjunos:eth7", "H-B2:eth2"] # DCB L2 to Host B2 link (LACP Member 2 of 2)
+    # DCC Connections
+    - endpoints: ["DCB-DCC-vjunos:eth8", "H-C1:eth1"] # DCC L1 to Host C1 link
