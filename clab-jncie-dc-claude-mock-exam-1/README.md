@@ -3,6 +3,8 @@
 > A self-built, multi-datacenter practice lab for the **JNCIE-DC** practical: Apstra, a controllerless EVPN-VXLAN fabric, DCI, security, CoS and management, all running in ContainerLab on one host.
  
 ---
+
+![Three-DC vJunos mega lab topology](topology.png)
  
 ## 📖 About This Lab
  
