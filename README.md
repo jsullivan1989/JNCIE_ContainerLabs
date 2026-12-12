@@ -58,6 +58,10 @@ The majority of the labs were built using vJunos-router, vJunos-switch, and vSRX
 
 ---
 
+## Basic Docker Topology for Datacenter Labs with Apstra LAN connectivity
+
+![Docker Virtual Bridge Topology](Docker_ContainerLab_Topology.png)
+
 ## To Clone 
 
 Clone the repository and navigate to any lab directory:
